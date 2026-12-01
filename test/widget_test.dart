@@ -100,4 +100,23 @@ void main() {
     expect(leapResult.zodiacSign.name, 'Pisces');
     expect(leapResult.zodiacSign.symbol, '♓');
   });
+
+  test('sanitizeEnvValue and normalizeSupabaseUrl handle quotes, prefixes, and missing scheme', () {
+    expect(
+      sanitizeEnvValue(' "SUPABASE_URL=https://demo.supabase.co" ', 'SUPABASE_URL'),
+      'https://demo.supabase.co',
+    );
+    expect(
+      sanitizeEnvValue("SUPABASE_ANON_KEY='sb_publishable_123'", 'SUPABASE_ANON_KEY'),
+      'sb_publishable_123',
+    );
+    expect(
+      normalizeSupabaseUrl('"https://demo.supabase.co/rest/v1/"'),
+      'https://demo.supabase.co',
+    );
+    expect(
+      normalizeSupabaseUrl('demo.supabase.co'),
+      'https://demo.supabase.co',
+    );
+  });
 }

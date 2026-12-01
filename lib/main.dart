@@ -31,6 +31,9 @@ Future<void> main() async {
     }
   }
 
+  supabaseUrl = sanitizeEnvValue(supabaseUrl, 'SUPABASE_URL');
+  supabaseAnonKey = sanitizeEnvValue(supabaseAnonKey, 'SUPABASE_ANON_KEY');
+
   // Strictly require Supabase configuration
   if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
     throw StateError(
@@ -38,18 +41,48 @@ Future<void> main() async {
     );
   }
 
-  // Normalize URL to base URL in case /rest/v1 or trailing slashes were provided
-  final uri = Uri.tryParse(supabaseUrl.trim());
-  if (uri != null && uri.hasScheme && uri.host.isNotEmpty) {
-    supabaseUrl = '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
-  }
+  supabaseUrl = normalizeSupabaseUrl(supabaseUrl);
 
   await Supabase.initialize(
     url: supabaseUrl,
-    publishableKey: supabaseAnonKey.trim(),
+    publishableKey: supabaseAnonKey,
   );
 
   runApp(const AgeCalculatorApp());
+}
+
+/// Strips accidental whitespace, surrounding quotes, or `KEY=` prefixes from env values.
+String sanitizeEnvValue(String raw, String keyName) {
+  var value = raw.trim();
+  final prefix = '$keyName=';
+  while (true) {
+    final prev = value;
+    if (value.startsWith(prefix)) {
+      value = value.substring(prefix.length).trim();
+    }
+    if (value.length >= 2 &&
+        ((value.startsWith('"') && value.endsWith('"')) ||
+            (value.startsWith("'") && value.endsWith("'")))) {
+      value = value.substring(1, value.length - 1).trim();
+    }
+    if (value == prev) break;
+  }
+  return value;
+}
+
+/// Normalizes a Supabase URL to `scheme://host[:port]`, adding `https://` if omitted.
+String normalizeSupabaseUrl(String raw) {
+  var value = sanitizeEnvValue(raw, 'SUPABASE_URL');
+  if (!value.contains('://')) {
+    value = 'https://$value';
+  }
+  final uri = Uri.tryParse(value);
+  if (uri == null ||
+      (uri.scheme != 'http' && uri.scheme != 'https') ||
+      uri.host.isEmpty) {
+    throw StateError('Invalid SUPABASE_URL: "$raw"');
+  }
+  return '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
 }
 
 class AgeCalculatorApp extends StatelessWidget {
